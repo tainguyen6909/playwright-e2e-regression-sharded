@@ -124,7 +124,7 @@ function updateExportHref() {
   el.exportCsvLink.href = `/api/purchase-requests/export.csv${qs ? `?${qs}` : ''}`;
 }
 
-function populateVendorSelect(selectEl, selectedId = null) {
+function populateVendorSelect(selectEl, selectedId = null, archivedFallback = null) {
   const activeVendors = state.vendors.filter((v) => v.status === 'active');
   const options = activeVendors.map((v) => {
     const opt = document.createElement('option');
@@ -133,6 +133,18 @@ function populateVendorSelect(selectEl, selectedId = null) {
     if (selectedId && v.id === selectedId) opt.selected = true;
     return opt;
   });
+
+  if (selectedId && !activeVendors.some((v) => v.id === selectedId)) {
+    const archivedVendor = state.vendors.find((v) => v.id === selectedId) || archivedFallback;
+    if (archivedVendor) {
+      const opt = document.createElement('option');
+      opt.value = String(selectedId);
+      opt.textContent = `${archivedVendor.name} (${archivedVendor.code}) (archived)`;
+      opt.selected = true;
+      options.unshift(opt);
+    }
+  }
+
   selectEl.replaceChildren(...options);
 }
 
@@ -360,7 +372,10 @@ function openEditDialog(pr) {
   state.editingPrId = pr.id;
   setAlert(el.editError, '');
   el.editTitle.value = pr.title;
-  populateVendorSelect(el.editVendor, pr.vendor_id);
+  populateVendorSelect(el.editVendor, pr.vendor_id, {
+    name: pr.vendor_name,
+    code: pr.vendor_code,
+  });
   el.editAmount.value = (pr.amount_cents / 100).toFixed(2);
   el.editJustification.value = pr.justification;
   el.editDialog.showModal();
@@ -401,8 +416,6 @@ function showLogin() {
 
 async function showPortal(user) {
   state.user = user;
-  el.loginView.hidden = true;
-  el.portalView.hidden = false;
   el.userEmail.textContent = user.email;
   el.userRole.textContent = user.role;
   el.createPrSection.hidden = user.role === 'viewer';
@@ -411,8 +424,10 @@ async function showPortal(user) {
   setAlert(el.portalAlert, '');
   setAlert(el.createPrError, '');
   setAlert(el.vendorError, '');
-  await loadVendors();
-  await loadPurchaseRequests();
+  await Promise.all([loadVendors(), loadPurchaseRequests()]);
+  if (!state.user) return;
+  el.loginView.hidden = true;
+  el.portalView.hidden = false;
 }
 
 el.loginForm.addEventListener('submit', async (event) => {

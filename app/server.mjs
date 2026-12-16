@@ -114,7 +114,12 @@ function readJsonBody(req, res) {
         return;
       }
       try {
-        resolve(JSON.parse(raw));
+        const parsed = JSON.parse(raw);
+        if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+          resolve(INVALID_JSON);
+          return;
+        }
+        resolve(parsed);
       } catch {
         resolve(INVALID_JSON);
       }
@@ -403,34 +408,53 @@ async function handleApi(req, res, url) {
     if (!code || code.length > 32) return sendJson(res, 422, { error: 'Vendor code is required (1-32 chars)' });
     if (!name || name.length > 120) return sendJson(res, 422, { error: 'Vendor name is required (1-120 chars)' });
 
-    const existing = db.prepare('SELECT id FROM vendors WHERE code = ?').get(code);
-    if (existing) return sendJson(res, 409, { error: 'Vendor code already exists' });
+    const result = withTransaction(db, () => {
+      const existing = db.prepare('SELECT id FROM vendors WHERE code = ?').get(code);
+      if (existing) return { status: 409, payload: { error: 'Vendor code already exists' } };
 
-    const vendor = withTransaction(db, () => {
       const info = db
         .prepare("INSERT INTO vendors (code, name, status) VALUES (?, ?, 'active')")
         .run(code, name);
+      if (Number(info.changes) !== 1) throw new Error('Vendor insert failed');
+
       const id = Number(info.lastInsertRowid);
       recordAudit('vendor', id, 'VENDOR_CREATE', user, `${code} ${name}`);
-      return db.prepare('SELECT id, code, name, status, created_at FROM vendors WHERE id = ?').get(id);
+      const vendor = db
+        .prepare('SELECT id, code, name, status, created_at FROM vendors WHERE id = ?')
+        .get(id);
+      return { status: 201, payload: { vendor } };
     });
-    return sendJson(res, 201, { vendor });
+    return sendJson(res, result.status, result.payload);
   }
 
   const archiveMatch = pathname.match(/^\/api\/vendors\/(\d+)\/archive$/);
   if ((method === 'POST' || method === 'PATCH') && archiveMatch) {
     if (!requireAdmin(user, res)) return;
     const vendorId = Number(archiveMatch[1]);
-    const existing = db.prepare('SELECT id, code, name, status FROM vendors WHERE id = ?').get(vendorId);
-    if (!existing) return sendJson(res, 404, { error: 'Vendor not found' });
-    if (existing.status === 'archived') return sendJson(res, 409, { error: 'Vendor already archived' });
 
-    const vendor = withTransaction(db, () => {
-      db.prepare("UPDATE vendors SET status = 'archived' WHERE id = ?").run(vendorId);
+    const result = withTransaction(db, () => {
+      const existing = db
+        .prepare('SELECT id, code, name, status FROM vendors WHERE id = ?')
+        .get(vendorId);
+      if (!existing) return { status: 404, payload: { error: 'Vendor not found' } };
+      if (existing.status === 'archived') {
+        return { status: 409, payload: { error: 'Vendor already archived' } };
+      }
+
+      const info = db
+        .prepare("UPDATE vendors SET status = 'archived' WHERE id = ? AND status = 'active'")
+        .run(vendorId);
+      if (Number(info.changes) !== 1) {
+        return { status: 409, payload: { error: 'Vendor already archived' } };
+      }
+
       recordAudit('vendor', vendorId, 'VENDOR_ARCHIVE', user, existing.code);
-      return db.prepare('SELECT id, code, name, status, created_at FROM vendors WHERE id = ?').get(vendorId);
+      const vendor = db
+        .prepare('SELECT id, code, name, status, created_at FROM vendors WHERE id = ?')
+        .get(vendorId);
+      return { status: 200, payload: { vendor } };
     });
-    return sendJson(res, 200, { vendor });
+    return sendJson(res, result.status, result.payload);
   }
 
   if (method === 'GET' && pathname === '/api/purchase-requests/export.csv') {
@@ -473,13 +497,13 @@ async function handleApi(req, res, url) {
     const parsed = validatePrInput(body);
     if (parsed.error) return sendJson(res, 422, { error: parsed.error });
 
-    const vendor = db.prepare('SELECT id, status FROM vendors WHERE id = ?').get(parsed.vendorId);
-    if (!vendor) return sendJson(res, 422, { error: 'Selected vendor does not exist' });
-    if (vendor.status !== 'active') {
-      return sendJson(res, 409, { error: 'Cannot create PR for an archived vendor' });
-    }
+    const result = withTransaction(db, () => {
+      const vendor = db.prepare('SELECT id, status FROM vendors WHERE id = ?').get(parsed.vendorId);
+      if (!vendor) return { status: 422, payload: { error: 'Selected vendor does not exist' } };
+      if (vendor.status !== 'active') {
+        return { status: 409, payload: { error: 'Cannot create PR for an archived vendor' } };
+      }
 
-    const item = withTransaction(db, () => {
       const { id: nextId, prNumber } = allocateNextPrNumber(db);
       const info = db
         .prepare(
@@ -497,11 +521,13 @@ async function handleApi(req, res, url) {
           parsed.tag,
           user.id
         );
+      if (Number(info.changes) !== 1) throw new Error('Purchase request insert failed');
+
       const createdId = Number(info.lastInsertRowid);
       recordAudit('purchase_request', createdId, 'CREATE', user, `${prNumber} ${parsed.title}`);
-      return getPrById(createdId);
+      return { status: 201, payload: { item: getPrById(createdId) } };
     });
-    return sendJson(res, 201, { item });
+    return sendJson(res, result.status, result.payload);
   }
 
   const prItemMatch = pathname.match(/^\/api\/purchase-requests\/(\d+)$/);
@@ -512,53 +538,69 @@ async function handleApi(req, res, url) {
     if (body === PAYLOAD_TOO_LARGE) return;
     if (body === INVALID_JSON) return sendJson(res, 400, { error: 'Invalid JSON' });
 
-    const existing = db.prepare('SELECT * FROM purchase_requests WHERE id = ?').get(prId);
-    if (!existing) return sendJson(res, 404, { error: 'Purchase request not found' });
-    if (existing.status !== 'draft') {
-      return sendJson(res, 409, { error: 'Only draft purchase requests can be edited' });
-    }
+    const result = withTransaction(db, () => {
+      const existing = db.prepare('SELECT * FROM purchase_requests WHERE id = ?').get(prId);
+      if (!existing) return { status: 404, payload: { error: 'Purchase request not found' } };
+      if (existing.status !== 'draft') {
+        return { status: 409, payload: { error: 'Only draft purchase requests can be edited' } };
+      }
 
-    const parsed = validatePrInput({
-      title: body.title ?? existing.title,
-      vendor_id: body.vendor_id ?? existing.vendor_id,
-      amount_cents: body.amount_cents ?? existing.amount_cents,
-      justification: body.justification ?? existing.justification,
-      tag: body.tag ?? existing.tag,
-    });
-    if (parsed.error) return sendJson(res, 422, { error: parsed.error });
+      const parsed = validatePrInput({
+        title: body.title ?? existing.title,
+        vendor_id: body.vendor_id ?? existing.vendor_id,
+        amount_cents: body.amount_cents ?? existing.amount_cents,
+        justification: body.justification ?? existing.justification,
+        tag: body.tag ?? existing.tag,
+      });
+      if (parsed.error) return { status: 422, payload: { error: parsed.error } };
 
-    const vendor = db.prepare('SELECT id, status FROM vendors WHERE id = ?').get(parsed.vendorId);
-    if (!vendor) return sendJson(res, 422, { error: 'Selected vendor does not exist' });
-    if (vendor.id !== existing.vendor_id && vendor.status !== 'active') {
-      return sendJson(res, 409, { error: 'Cannot assign an archived vendor' });
-    }
+      const vendor = db.prepare('SELECT id, status FROM vendors WHERE id = ?').get(parsed.vendorId);
+      if (!vendor) return { status: 422, payload: { error: 'Selected vendor does not exist' } };
+      if (vendor.id !== existing.vendor_id && vendor.status !== 'active') {
+        return { status: 409, payload: { error: 'Cannot assign an archived vendor' } };
+      }
 
-    const item = withTransaction(db, () => {
-      db.prepare(
-        `UPDATE purchase_requests
-         SET title = ?, vendor_id = ?, amount_cents = ?, justification = ?, tag = ?, updated_at = datetime('now')
-         WHERE id = ?`
-      ).run(parsed.title, parsed.vendorId, parsed.amountCents, parsed.justification, parsed.tag, prId);
+      const info = db
+        .prepare(
+          `UPDATE purchase_requests
+           SET title = ?, vendor_id = ?, amount_cents = ?, justification = ?, tag = ?, updated_at = datetime('now')
+           WHERE id = ? AND status = 'draft'`
+        )
+        .run(parsed.title, parsed.vendorId, parsed.amountCents, parsed.justification, parsed.tag, prId);
+      if (Number(info.changes) !== 1) {
+        return { status: 409, payload: { error: 'Only draft purchase requests can be edited' } };
+      }
+
       recordAudit('purchase_request', prId, 'EDIT', user, `${existing.pr_number} ${parsed.title}`);
-      return getPrById(prId);
+      return { status: 200, payload: { item: getPrById(prId) } };
     });
-    return sendJson(res, 200, { item });
+    return sendJson(res, result.status, result.payload);
   }
 
   if (prItemMatch && method === 'DELETE') {
     if (!requireAdmin(user, res)) return;
     const prId = Number(prItemMatch[1]);
-    const existing = db.prepare('SELECT id, pr_number, status FROM purchase_requests WHERE id = ?').get(prId);
-    if (!existing) return sendJson(res, 404, { error: 'Purchase request not found' });
-    if (existing.status !== 'draft') {
-      return sendJson(res, 409, { error: 'Only draft purchase requests can be deleted' });
-    }
 
-    withTransaction(db, () => {
-      db.prepare('DELETE FROM purchase_requests WHERE id = ?').run(prId);
+    const result = withTransaction(db, () => {
+      const existing = db
+        .prepare('SELECT id, pr_number, status FROM purchase_requests WHERE id = ?')
+        .get(prId);
+      if (!existing) return { status: 404, payload: { error: 'Purchase request not found' } };
+      if (existing.status !== 'draft') {
+        return { status: 409, payload: { error: 'Only draft purchase requests can be deleted' } };
+      }
+
+      const info = db
+        .prepare("DELETE FROM purchase_requests WHERE id = ? AND status = 'draft'")
+        .run(prId);
+      if (Number(info.changes) !== 1) {
+        return { status: 409, payload: { error: 'Only draft purchase requests can be deleted' } };
+      }
+
       recordAudit('purchase_request', prId, 'DELETE', user, existing.pr_number);
+      return { status: 200, payload: { ok: true } };
     });
-    return sendJson(res, 200, { ok: true });
+    return sendJson(res, result.status, result.payload);
   }
 
   const prActionMatch = pathname.match(/^\/api\/purchase-requests\/(\d+)\/(submit|approve|reject)$/);
@@ -570,57 +612,66 @@ async function handleApi(req, res, url) {
     if (body === PAYLOAD_TOO_LARGE) return;
     if (body === INVALID_JSON) return sendJson(res, 400, { error: 'Invalid JSON' });
 
-    const existing = db.prepare('SELECT * FROM purchase_requests WHERE id = ?').get(prId);
-    if (!existing) return sendJson(res, 404, { error: 'Purchase request not found' });
+    const result = withTransaction(db, () => {
+      const existing = db.prepare('SELECT * FROM purchase_requests WHERE id = ?').get(prId);
+      if (!existing) return { status: 404, payload: { error: 'Purchase request not found' } };
 
-    if (action === 'submit') {
-      if (existing.status !== 'draft') {
-        return sendJson(res, 409, { error: 'Only draft purchase requests can be submitted' });
-      }
-      const item = withTransaction(db, () => {
-        db.prepare(
-          "UPDATE purchase_requests SET status = 'pending_approval', updated_at = datetime('now') WHERE id = ?"
-        ).run(prId);
+      if (action === 'submit') {
+        if (existing.status !== 'draft') {
+          return { status: 409, payload: { error: 'Only draft purchase requests can be submitted' } };
+        }
+        const info = db
+          .prepare(
+            "UPDATE purchase_requests SET status = 'pending_approval', updated_at = datetime('now') WHERE id = ? AND status = 'draft'"
+          )
+          .run(prId);
+        if (Number(info.changes) !== 1) {
+          return { status: 409, payload: { error: 'Only draft purchase requests can be submitted' } };
+        }
         recordAudit('purchase_request', prId, 'SUBMIT', user, existing.pr_number);
-        return getPrById(prId);
-      });
-      return sendJson(res, 200, { item });
-    }
+        return { status: 200, payload: { item: getPrById(prId) } };
+      }
 
-    if (user.role === 'manager' && existing.amount_cents > MANAGER_APPROVAL_LIMIT_CENTS) {
-      return sendJson(res, 403, { error: 'Managers cannot decide purchase requests above $10,000' });
-    }
-    if (existing.status !== 'pending_approval') {
-      return sendJson(res, 409, { error: 'Only pending_approval purchase requests can be decided' });
-    }
+      if (user.role === 'manager' && existing.amount_cents > MANAGER_APPROVAL_LIMIT_CENTS) {
+        return { status: 403, payload: { error: 'Managers cannot decide purchase requests above $10,000' } };
+      }
+      if (existing.status !== 'pending_approval') {
+        return { status: 409, payload: { error: 'Only pending_approval purchase requests can be decided' } };
+      }
 
-    if (action === 'approve') {
-      const item = withTransaction(db, () => {
-        db.prepare(
-          `UPDATE purchase_requests
-           SET status = 'approved', approved_by = ?, rejection_reason = NULL, updated_at = datetime('now')
-           WHERE id = ?`
-        ).run(user.id, prId);
+      if (action === 'approve') {
+        const info = db
+          .prepare(
+            `UPDATE purchase_requests
+             SET status = 'approved', approved_by = ?, rejection_reason = NULL, updated_at = datetime('now')
+             WHERE id = ? AND status = 'pending_approval'`
+          )
+          .run(user.id, prId);
+        if (Number(info.changes) !== 1) {
+          return { status: 409, payload: { error: 'Only pending_approval purchase requests can be decided' } };
+        }
         recordAudit('purchase_request', prId, 'APPROVE', user, existing.pr_number);
-        return getPrById(prId);
-      });
-      return sendJson(res, 200, { item });
-    }
+        return { status: 200, payload: { item: getPrById(prId) } };
+      }
 
-    const reason = typeof body.reason === 'string' ? body.reason.trim() : '';
-    if (!reason || reason.length > 500) {
-      return sendJson(res, 422, { error: 'Rejection reason is required (1-500 chars)' });
-    }
-    const item = withTransaction(db, () => {
-      db.prepare(
-        `UPDATE purchase_requests
-         SET status = 'rejected', approved_by = ?, rejection_reason = ?, updated_at = datetime('now')
-         WHERE id = ?`
-      ).run(user.id, reason, prId);
+      const reason = typeof body.reason === 'string' ? body.reason.trim() : '';
+      if (!reason || reason.length > 500) {
+        return { status: 422, payload: { error: 'Rejection reason is required (1-500 chars)' } };
+      }
+      const info = db
+        .prepare(
+          `UPDATE purchase_requests
+           SET status = 'rejected', approved_by = ?, rejection_reason = ?, updated_at = datetime('now')
+           WHERE id = ? AND status = 'pending_approval'`
+        )
+        .run(user.id, reason, prId);
+      if (Number(info.changes) !== 1) {
+        return { status: 409, payload: { error: 'Only pending_approval purchase requests can be decided' } };
+      }
       recordAudit('purchase_request', prId, 'REJECT', user, reason);
-      return getPrById(prId);
+      return { status: 200, payload: { item: getPrById(prId) } };
     });
-    return sendJson(res, 200, { item });
+    return sendJson(res, result.status, result.payload);
   }
 
   if (method === 'GET' && pathname === '/api/audit-logs') {

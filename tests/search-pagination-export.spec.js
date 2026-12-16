@@ -149,5 +149,21 @@ test.describe('Search, Pagination, CSV Export, and Security Resilience', () => {
       data: { title: 'X'.repeat(17000) },
     });
     expect(oversizedRes.status()).toBe(413);
+
+    const nullBodyChecks = [
+      ['POST', '/api/auth/login'],
+      ['POST', '/api/vendors'],
+      ['POST', '/api/purchase-requests'],
+      ['PATCH', '/api/purchase-requests/1'],
+      ['POST', '/api/purchase-requests/1/reject'],
+    ];
+    for (const [method, endpoint] of nullBodyChecks) {
+      const res = await page.request.fetch(endpoint, {
+        method,
+        headers: { 'content-type': 'application/json' },
+        data: 'null',
+      });
+      expect(res.status()).toBe(400);
+    }
   });
 });
