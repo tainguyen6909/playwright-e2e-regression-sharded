@@ -35,7 +35,9 @@ services:
       retries: 15
       start_period: 2s
     networks:
-      - e2e_internal
+      e2e_internal:
+        aliases:
+          - ledgerflow
 
   playwright:
     image: mcr.microsoft.com/playwright:v1.66.0-noble
@@ -51,7 +53,7 @@ services:
     working_dir: /work
     environment:
       CI: "1"
-      BASE_URL: "http://app:4175"
+      BASE_URL: "http://ledgerflow:4175"
       PLAYWRIGHT_HTML_OPEN: "never"
     volumes:
       - ./:/src:ro
