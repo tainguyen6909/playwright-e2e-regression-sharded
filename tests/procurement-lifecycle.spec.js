@@ -9,10 +9,11 @@ test.describe('Procurement Lifecycle', () => {
     const tag = uniqueTag(testInfo);
     await page.goto('/');
 
-    await page.getByLabel('Title').fill(`${tag} Rack Upgrade`);
-    await page.getByLabel('Amount (USD)').fill('4200.00');
-    await page.getByLabel('Justification').fill('Core switch capacity');
-    await page.getByRole('button', { name: 'Create PR' }).click();
+    const createSection = page.getByRole('region', { name: 'New Purchase Request' });
+    await createSection.getByLabel('Title').fill(`${tag} Rack Upgrade`);
+    await createSection.getByLabel('Amount (USD)').fill('4200.00');
+    await createSection.getByLabel('Justification').fill('Core switch capacity');
+    await createSection.getByRole('button', { name: 'Create PR' }).click();
 
     await page.getByLabel('Search').fill(tag);
     const row = page.locator('#pr-tbody tr', { hasText: `${tag} Rack Upgrade` });
@@ -39,18 +40,19 @@ test.describe('Procurement Lifecycle', () => {
     const tag = uniqueTag(testInfo);
     await page.goto('/');
 
-    await page.getByLabel('Title').fill('');
-    await page.getByLabel('Amount (USD)').fill('-10');
-    await page.getByLabel('Justification').fill('');
-    await page.getByRole('button', { name: 'Create PR' }).click();
+    const createSection = page.getByRole('region', { name: 'New Purchase Request' });
+    await createSection.getByLabel('Title').fill('');
+    await createSection.getByLabel('Amount (USD)').fill('-10');
+    await createSection.getByLabel('Justification').fill('');
+    await createSection.getByRole('button', { name: 'Create PR' }).click();
 
     const alert = page.locator('#create-pr-error');
     await expect(alert).toBeVisible();
 
-    await page.getByLabel('Title').fill(`${tag} Valid Recovery`);
-    await page.getByLabel('Amount (USD)').fill('1250.50');
-    await page.getByLabel('Justification').fill('Approved vendor allocation');
-    await page.getByRole('button', { name: 'Create PR' }).click();
+    await createSection.getByLabel('Title').fill(`${tag} Valid Recovery`);
+    await createSection.getByLabel('Amount (USD)').fill('1250.50');
+    await createSection.getByLabel('Justification').fill('Approved vendor allocation');
+    await createSection.getByRole('button', { name: 'Create PR' }).click();
 
     await expect(alert).toBeHidden();
     await page.getByLabel('Search').fill(tag);
@@ -65,10 +67,11 @@ test.describe('Procurement Lifecycle', () => {
     const tag = uniqueTag(testInfo);
     await page.goto('/');
 
-    await page.getByLabel('Title').fill(`${tag} Initial Draft`);
-    await page.getByLabel('Amount (USD)').fill('2100.00');
-    await page.getByLabel('Justification').fill('Initial scope');
-    await page.getByRole('button', { name: 'Create PR' }).click();
+    const createSection = page.getByRole('region', { name: 'New Purchase Request' });
+    await createSection.getByLabel('Title').fill(`${tag} Initial Draft`);
+    await createSection.getByLabel('Amount (USD)').fill('2100.00');
+    await createSection.getByLabel('Justification').fill('Initial scope');
+    await createSection.getByRole('button', { name: 'Create PR' }).click();
 
     await page.getByLabel('Search').fill(tag);
     const row = page.locator('#pr-tbody tr', { hasText: tag });
@@ -106,10 +109,11 @@ test.describe('Procurement Lifecycle', () => {
     const tag = uniqueTag(testInfo);
     await page.goto('/');
 
-    await page.getByLabel('Title').fill(`${tag} Reject Candidate`);
-    await page.getByLabel('Amount (USD)').fill('1800.00');
-    await page.getByLabel('Justification').fill('Needs review');
-    await page.getByRole('button', { name: 'Create PR' }).click();
+    const createSection = page.getByRole('region', { name: 'New Purchase Request' });
+    await createSection.getByLabel('Title').fill(`${tag} Reject Candidate`);
+    await createSection.getByLabel('Amount (USD)').fill('1800.00');
+    await createSection.getByLabel('Justification').fill('Needs review');
+    await createSection.getByRole('button', { name: 'Create PR' }).click();
 
     await page.getByLabel('Search').fill(tag);
     const row = page.locator('#pr-tbody tr', { hasText: tag });

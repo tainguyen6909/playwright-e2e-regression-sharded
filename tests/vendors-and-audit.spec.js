@@ -41,11 +41,12 @@ test.describe('Vendors and Audit Trail', () => {
     await expect(vendorOption).toHaveCount(1);
     const vendorId = await vendorOption.getAttribute('value');
 
-    await page.getByLabel('Title').fill(`${tag} Locked Vendor PR`);
-    await page.getByLabel('Vendor').selectOption(vendorId);
-    await page.getByLabel('Amount (USD)').fill('600.00');
-    await page.getByLabel('Justification').fill('Pre-archive contract');
-    await page.getByRole('button', { name: 'Create PR' }).click();
+    const createSection = page.getByRole('region', { name: 'New Purchase Request' });
+    await createSection.getByLabel('Title').fill(`${tag} Locked Vendor PR`);
+    await createSection.getByLabel('Vendor').selectOption(vendorId);
+    await createSection.getByLabel('Amount (USD)').fill('600.00');
+    await createSection.getByLabel('Justification').fill('Pre-archive contract');
+    await createSection.getByRole('button', { name: 'Create PR' }).click();
 
     await page.getByLabel('Search').fill(tag);
     const prRow = page.locator('#pr-tbody tr', { hasText: `${tag} Locked Vendor PR` });
@@ -74,10 +75,11 @@ test.describe('Vendors and Audit Trail', () => {
     const tag = uniqueTag(testInfo);
     await page.goto('/');
 
-    await page.getByLabel('Title').fill(`${tag} Chain Draft`);
-    await page.getByLabel('Amount (USD)').fill('950.00');
-    await page.getByLabel('Justification').fill('Audit sequence check');
-    await page.getByRole('button', { name: 'Create PR' }).click();
+    const createSection = page.getByRole('region', { name: 'New Purchase Request' });
+    await createSection.getByLabel('Title').fill(`${tag} Chain Draft`);
+    await createSection.getByLabel('Amount (USD)').fill('950.00');
+    await createSection.getByLabel('Justification').fill('Audit sequence check');
+    await createSection.getByRole('button', { name: 'Create PR' }).click();
 
     await page.getByLabel('Search').fill(tag);
     const row = page.locator('#pr-tbody tr', { hasText: tag });

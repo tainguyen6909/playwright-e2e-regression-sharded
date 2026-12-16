@@ -46,10 +46,11 @@ test.describe('RBAC Permissions', () => {
       });
       expect(vendorRes.status()).toBe(403);
 
-      await page.getByLabel('Title').fill(`${tag} High Value Request`);
-      await page.getByLabel('Amount (USD)').fill('15000.00');
-      await page.getByLabel('Justification').fill('Enterprise hardware');
-      await page.getByRole('button', { name: 'Create PR' }).click();
+      const createSection = page.getByRole('region', { name: 'New Purchase Request' });
+      await createSection.getByLabel('Title').fill(`${tag} High Value Request`);
+      await createSection.getByLabel('Amount (USD)').fill('15000.00');
+      await createSection.getByLabel('Justification').fill('Enterprise hardware');
+      await createSection.getByRole('button', { name: 'Create PR' }).click();
 
       await page.getByLabel('Search').fill(tag);
       const row = page.locator('#pr-tbody tr', { hasText: tag });
@@ -71,10 +72,11 @@ test.describe('RBAC Permissions', () => {
       const tag = uniqueTag(testInfo);
       await page.goto('/');
 
-      await page.getByLabel('Title').fill(`${tag} Standard Cluster`);
-      await page.getByLabel('Amount (USD)').fill('8500.00');
-      await page.getByLabel('Justification').fill('Quarterly compute growth');
-      await page.getByRole('button', { name: 'Create PR' }).click();
+      const createSection = page.getByRole('region', { name: 'New Purchase Request' });
+      await createSection.getByLabel('Title').fill(`${tag} Standard Cluster`);
+      await createSection.getByLabel('Amount (USD)').fill('8500.00');
+      await createSection.getByLabel('Justification').fill('Quarterly compute growth');
+      await createSection.getByRole('button', { name: 'Create PR' }).click();
 
       await page.getByLabel('Search').fill(tag);
       const row = page.locator('#pr-tbody tr', { hasText: tag });
@@ -98,10 +100,11 @@ test.describe('RBAC Permissions', () => {
       await page.goto('/');
       await expect(page.getByTestId('role-badge')).toHaveText('admin');
 
-      await page.getByLabel('Title').fill(`${tag} Executive Spend`);
-      await page.getByLabel('Amount (USD)').fill('15000.00');
-      await page.getByLabel('Justification').fill('Annual platform commitment');
-      await page.getByRole('button', { name: 'Create PR' }).click();
+      const createSection = page.getByRole('region', { name: 'New Purchase Request' });
+      await createSection.getByLabel('Title').fill(`${tag} Executive Spend`);
+      await createSection.getByLabel('Amount (USD)').fill('15000.00');
+      await createSection.getByLabel('Justification').fill('Annual platform commitment');
+      await createSection.getByRole('button', { name: 'Create PR' }).click();
 
       await page.getByLabel('Search').fill(`${tag} Executive Spend`);
       const highRow = page.locator('#pr-tbody tr', { hasText: `${tag} Executive Spend` });
@@ -111,10 +114,10 @@ test.describe('RBAC Permissions', () => {
       await highRow.getByRole('button', { name: 'Approve' }).click();
       await expect(highRow).toContainText('approved');
 
-      await page.getByLabel('Title').fill(`${tag} Disposable Draft`);
-      await page.getByLabel('Amount (USD)').fill('450.00');
-      await page.getByLabel('Justification').fill('Temporary check');
-      await page.getByRole('button', { name: 'Create PR' }).click();
+      await createSection.getByLabel('Title').fill(`${tag} Disposable Draft`);
+      await createSection.getByLabel('Amount (USD)').fill('450.00');
+      await createSection.getByLabel('Justification').fill('Temporary check');
+      await createSection.getByRole('button', { name: 'Create PR' }).click();
 
       await page.getByLabel('Search').fill(`${tag} Disposable Draft`);
       const draftRow = page.locator('#pr-tbody tr', { hasText: `${tag} Disposable Draft` });

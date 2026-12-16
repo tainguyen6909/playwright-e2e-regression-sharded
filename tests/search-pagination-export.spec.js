@@ -8,16 +8,17 @@ test.describe('Search, Pagination, CSV Export, and Security Resilience', () => {
     const tag = uniqueTag(testInfo);
     await page.goto('/');
 
-    await page.getByLabel('Title').fill(`${tag} Alpha Draft`);
-    await page.getByLabel('Amount (USD)').fill('300.00');
-    await page.getByLabel('Justification').fill('Draft item');
-    await page.getByRole('button', { name: 'Create PR' }).click();
+    const createSection = page.getByRole('region', { name: 'New Purchase Request' });
+    await createSection.getByLabel('Title').fill(`${tag} Alpha Draft`);
+    await createSection.getByLabel('Amount (USD)').fill('300.00');
+    await createSection.getByLabel('Justification').fill('Draft item');
+    await createSection.getByRole('button', { name: 'Create PR' }).click();
     await expect(page.locator('#pr-tbody tr', { hasText: `${tag} Alpha Draft` })).toBeVisible();
 
-    await page.getByLabel('Title').fill(`${tag} Beta Pending`);
-    await page.getByLabel('Amount (USD)').fill('400.00');
-    await page.getByLabel('Justification').fill('Pending item');
-    await page.getByRole('button', { name: 'Create PR' }).click();
+    await createSection.getByLabel('Title').fill(`${tag} Beta Pending`);
+    await createSection.getByLabel('Amount (USD)').fill('400.00');
+    await createSection.getByLabel('Justification').fill('Pending item');
+    await createSection.getByRole('button', { name: 'Create PR' }).click();
     await expect(page.locator('#pr-tbody tr', { hasText: `${tag} Beta Pending` })).toBeVisible();
 
     await page.getByLabel('Search').fill(tag);
@@ -42,11 +43,12 @@ test.describe('Search, Pagination, CSV Export, and Security Resilience', () => {
     const tag = uniqueTag(testInfo);
     await page.goto('/');
 
+    const createSection = page.getByRole('region', { name: 'New Purchase Request' });
     for (const label of ['One', 'Two', 'Three']) {
-      await page.getByLabel('Title').fill(`${tag} Page ${label}`);
-      await page.getByLabel('Amount (USD)').fill('100.00');
-      await page.getByLabel('Justification').fill('Pagination test');
-      await page.getByRole('button', { name: 'Create PR' }).click();
+      await createSection.getByLabel('Title').fill(`${tag} Page ${label}`);
+      await createSection.getByLabel('Amount (USD)').fill('100.00');
+      await createSection.getByLabel('Justification').fill('Pagination test');
+      await createSection.getByRole('button', { name: 'Create PR' }).click();
       await expect(page.locator('#pr-tbody tr', { hasText: `${tag} Page ${label}` })).toBeVisible();
     }
 
@@ -71,10 +73,11 @@ test.describe('Search, Pagination, CSV Export, and Security Resilience', () => {
     const tag = uniqueTag(testInfo);
     await page.goto('/');
 
-    await page.getByLabel('Title').fill(`=${tag} FormulaTitle`);
-    await page.getByLabel('Amount (USD)').fill('550.00');
-    await page.getByLabel('Justification').fill('CSV check');
-    await page.getByRole('button', { name: 'Create PR' }).click();
+    const createSection = page.getByRole('region', { name: 'New Purchase Request' });
+    await createSection.getByLabel('Title').fill(`=${tag} FormulaTitle`);
+    await createSection.getByLabel('Amount (USD)').fill('550.00');
+    await createSection.getByLabel('Justification').fill('CSV check');
+    await createSection.getByRole('button', { name: 'Create PR' }).click();
 
     await page.getByLabel('Search').fill(tag);
     await expect(page.locator('#pr-tbody tr')).toHaveCount(1);
@@ -129,11 +132,12 @@ test.describe('Search, Pagination, CSV Export, and Security Resilience', () => {
     const sqliJson = await sqliApi.json();
     expect(sqliJson.items).toHaveLength(0);
 
+    const createSection = page.getByRole('region', { name: 'New Purchase Request' });
     const xssTitle = `${tag} <img src=x onerror=window.__xss=1>`;
-    await page.getByLabel('Title').fill(xssTitle);
-    await page.getByLabel('Amount (USD)').fill('220.00');
-    await page.getByLabel('Justification').fill('XSS resilience');
-    await page.getByRole('button', { name: 'Create PR' }).click();
+    await createSection.getByLabel('Title').fill(xssTitle);
+    await createSection.getByLabel('Amount (USD)').fill('220.00');
+    await createSection.getByLabel('Justification').fill('XSS resilience');
+    await createSection.getByRole('button', { name: 'Create PR' }).click();
 
     await page.getByLabel('Search').fill(tag);
     const xssRow = page.locator('#pr-tbody tr', { hasText: xssTitle });
