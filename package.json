@@ -1,0 +1,16 @@
+{
+  "name": "playwright-e2e-regression-sharded",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node app/server.mjs",
+    "test": "playwright test",
+    "test:trace": "playwright test --trace=on",
+    "test:shard1": "playwright test --shard=1/3",
+    "merge-reports": "playwright merge-reports --reporter=html blob-report"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.66.0"
+  }
+}

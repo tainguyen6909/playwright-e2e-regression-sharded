@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>LedgerFlow Procurement</title>
+    <link rel="stylesheet" href="/styles.css" />
+    <script type="module" src="/app.js"></script>
+  </head>
+  <body>
+    <div class="app-shell">
+      <section id="login-view" class="card login-card" aria-labelledby="login-heading">
+        <header class="brand-header">
+          <p class="eyebrow">LedgerFlow Controls</p>
+          <h1 id="login-heading">Procurement Portal Sign In</h1>
+        </header>
+        <form id="login-form" class="stack-form" novalidate>
+          <div class="field">
+            <label for="login-email">Email</label>
+            <input id="login-email" name="email" type="email" autocomplete="email" />
+          </div>
+          <div class="field">
+            <label for="login-password">Password</label>
+            <input id="login-password" name="password" type="password" autocomplete="current-password" />
+          </div>
+          <div id="login-error" class="alert" role="alert" hidden></div>
+          <button type="submit" class="btn btn-primary">Sign in</button>
+        </form>
+      </section>
+
+      <main id="portal-view" hidden>
+        <header class="topbar card">
+          <div>
+            <p class="eyebrow">LedgerFlow Controls</p>
+            <h1>Procurement Portal</h1>
+          </div>
+          <div class="user-bar">
+            <span id="user-email" class="muted"></span>
+            <span id="user-role" class="role-badge" data-testid="role-badge"></span>
+            <button id="logout-btn" type="button" class="btn btn-secondary">Sign out</button>
+          </div>
+        </header>
+
+        <div id="portal-alert" class="alert" role="alert" hidden></div>
+
+        <section id="create-pr-section" class="card" aria-labelledby="create-pr-heading" hidden>
+          <h2 id="create-pr-heading">New Purchase Request</h2>
+          <form id="create-pr-form" class="grid-form" novalidate>
+            <div class="field">
+              <label for="pr-title">Title</label>
+              <input id="pr-title" name="title" type="text" placeholder="e.g. Kubernetes Cluster Nodes" />
+            </div>
+            <div class="field">
+              <label for="pr-vendor">Vendor</label>
+              <select id="pr-vendor" name="vendor_id"></select>
+            </div>
+            <div class="field">
+              <label for="pr-amount">Amount (USD)</label>
+              <input id="pr-amount" name="amount_usd" type="text" inputmode="decimal" placeholder="1500.00" />
+            </div>
+            <div class="field field-wide">
+              <label for="pr-justification">Justification</label>
+              <textarea id="pr-justification" name="justification" rows="2"></textarea>
+            </div>
+            <div id="create-pr-error" class="alert field-wide" role="alert" hidden></div>
+            <div class="form-actions field-wide">
+              <button type="submit" class="btn btn-primary">Create PR</button>
+            </div>
+          </form>
+        </section>
+
+        <section class="card" aria-labelledby="pr-list-heading">
+          <div class="section-head">
+            <h2 id="pr-list-heading">Purchase Requests</h2>
+            <a
+              id="export-csv-link"
+              class="btn btn-secondary"
+              href="/api/purchase-requests/export.csv"
+              download="purchase-requests.csv"
+            >
+              Export CSV
+            </a>
+          </div>
+
+          <div class="toolbar" aria-label="Filters">
+            <div class="field">
+              <label for="search-input">Search</label>
+              <input id="search-input" type="search" placeholder="Search title, PR #, or tag" />
+            </div>
+            <div class="field">
+              <label for="status-filter">Status</label>
+              <select id="status-filter">
+                <option value="">All statuses</option>
+                <option value="draft">Draft</option>
+                <option value="pending_approval">Pending approval</option>
+                <option value="approved">Approved</option>
+                <option value="rejected">Rejected</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="page-size-select">Page size</label>
+              <select id="page-size-select">
+                <option value="2">2</option>
+                <option value="10">10</option>
+                <option value="25" selected>25</option>
+                <option value="50">50</option>
+              </select>
+            </div>
+            <div class="toolbar-action">
+              <button id="apply-filters-btn" type="button" class="btn btn-secondary">Apply</button>
+            </div>
+          </div>
+
+          <div class="table-wrap">
+            <table id="pr-table" aria-label="Purchase Requests">
+              <thead>
+                <tr>
+                  <th>PR #</th>
+                  <th>Title</th>
+                  <th>Vendor</th>
+                  <th>Amount</th>
+                  <th>Status</th>
+                  <th>Justification</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody id="pr-tbody"></tbody>
+            </table>
+          </div>
+
+          <nav class="pagination" aria-label="Pagination">
+            <button id="prev-page-btn" type="button" class="btn btn-secondary">Prev</button>
+            <span id="page-indicator">Page 1 of 1</span>
+            <button id="next-page-btn" type="button" class="btn btn-secondary">Next</button>
+          </nav>
+        </section>
+
+        <section id="vendors-section" class="card" aria-labelledby="vendors-heading" hidden>
+          <h2 id="vendors-heading">Vendor Management</h2>
+          <form id="create-vendor-form" class="toolbar" novalidate>
+            <div class="field">
+              <label for="vendor-code">Vendor Code</label>
+              <input id="vendor-code" name="code" type="text" placeholder="VEND-NEW" />
+            </div>
+            <div class="field">
+              <label for="vendor-name">Vendor Name</label>
+              <input id="vendor-name" name="name" type="text" placeholder="Vendor Display Name" />
+            </div>
+            <div class="toolbar-action">
+              <button type="submit" class="btn btn-primary">Add Vendor</button>
+            </div>
+            <div id="vendor-error" class="alert field-wide" role="alert" hidden></div>
+          </form>
+
+          <div class="table-wrap">
+            <table id="vendors-table" aria-label="Vendors">
+              <thead>
+                <tr>
+                  <th>Code</th>
+                  <th>Name</th>
+                  <th>Status</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody id="vendors-tbody"></tbody>
+            </table>
+          </div>
+        </section>
+      </main>
+    </div>
+
+    <dialog id="edit-pr-dialog" class="modal" aria-labelledby="edit-pr-heading">
+      <h2 id="edit-pr-heading">Edit Purchase Request</h2>
+      <form id="edit-pr-form" class="stack-form" novalidate>
+        <div class="field">
+          <label for="edit-pr-title">Title</label>
+          <input id="edit-pr-title" type="text" />
+        </div>
+        <div class="field">
+          <label for="edit-pr-vendor">Vendor</label>
+          <select id="edit-pr-vendor"></select>
+        </div>
+        <div class="field">
+          <label for="edit-pr-amount">Amount (USD)</label>
+          <input id="edit-pr-amount" type="text" inputmode="decimal" />
+        </div>
+        <div class="field">
+          <label for="edit-pr-justification">Justification</label>
+          <textarea id="edit-pr-justification" rows="2"></textarea>
+        </div>
+        <div id="edit-pr-error" class="alert" role="alert" hidden></div>
+        <div class="dialog-actions">
+          <button type="submit" class="btn btn-primary">Save Changes</button>
+          <button id="edit-pr-cancel-btn" type="button" class="btn btn-secondary">Cancel</button>
+        </div>
+      </form>
+    </dialog>
+
+    <dialog id="reject-pr-dialog" class="modal" aria-labelledby="reject-pr-heading">
+      <h2 id="reject-pr-heading">Reject Purchase Request</h2>
+      <form id="reject-pr-form" class="stack-form" novalidate>
+        <div class="field">
+          <label for="reject-reason">Rejection Reason</label>
+          <textarea id="reject-reason" rows="3"></textarea>
+        </div>
+        <div id="reject-pr-error" class="alert" role="alert" hidden></div>
+        <div class="dialog-actions">
+          <button type="submit" class="btn btn-danger">Confirm Reject</button>
+          <button id="reject-pr-cancel-btn" type="button" class="btn btn-secondary">Cancel</button>
+        </div>
+      </form>
+    </dialog>
+
+    <dialog id="audit-dialog" class="modal modal-wide" aria-labelledby="audit-heading">
+      <div class="section-head">
+        <h2 id="audit-heading">Audit Trail: <span id="audit-pr-number"></span></h2>
+        <button id="audit-close-btn" type="button" class="btn btn-secondary">Close</button>
+      </div>
+      <ol id="audit-list" class="audit-list"></ol>
+    </dialog>
+  </body>
+</html>

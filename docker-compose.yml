@@ -1,0 +1,62 @@
+networks:
+  e2e_internal:
+    driver: bridge
+    internal: true
+
+volumes:
+  app_data: {}
+  pw_work:
+    external: true
+    name: ${PW_WORK_VOL:-pw-reg-work}
+
+services:
+  app:
+    image: mcr.microsoft.com/playwright:v1.66.0-noble
+    init: true
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    environment:
+      HOST: "0.0.0.0"
+      PORT: "4175"
+      DB_PATH: "/data/app.db"
+    volumes:
+      - ./app:/app:ro
+      - app_data:/data
+    command: ["node", "/app/server.mjs"]
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:4175/healthz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 2s
+      timeout: 3s
+      retries: 15
+      start_period: 2s
+    networks:
+      - e2e_internal
+
+  playwright:
+    image: mcr.microsoft.com/playwright:v1.66.0-noble
+    init: true
+    shm_size: 1g
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    depends_on:
+      app:
+        condition: service_healthy
+    working_dir: /work
+    environment:
+      CI: "1"
+      BASE_URL: "http://app:4175"
+      PLAYWRIGHT_HTML_OPEN: "never"
+    volumes:
+      - ./:/src:ro
+      - pw_work:/work
+    networks:
+      - e2e_internal
+    profiles:
+      - test
